@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Escrow Marketplace - Demo</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; max-width:900px; margin:20px auto; padding:10px; }
+    input, button, textarea { padding:8px; margin:6px 0; width:100%; box-sizing:border-box; }
+    .card{border:1px solid #ddd;padding:12px;margin:8px 0;border-radius:6px;}
+  </style>
+</head>
+<body>
+  <h1>Escrow Marketplace — Demo</h1>
+  <div class="card">
+    <h3>Create Transaction</h3>
+    <input id="buyer" placeholder="Buyer name or email" />
+    <input id="seller" placeholder="Seller name or email" />
+    <input id="amount" placeholder="Amount" />
+    <input id="doc" placeholder="Document path (optional)" />
+    <button id="createBtn">Create Transaction</button>
+    <div id="createResult"></div>
+  </div>
+
+  <div class="card">
+    <h3>Transactions</h3>
+    <button id="refreshBtn">Refresh List</button>
+    <div id="list"></div>
+  </div>
+
+  <script>
+  const API = '/api';
+  document.getElementById('createBtn').onclick = async () => {
+    const buyer = document.getElementById('buyer').value;
+    const seller = document.getElementById('seller').value;
+    const amount = document.getElementById('amount').value;
+    const documentPath = document.getElementById('doc').value;
+    const res = await fetch(API + '/transactions', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ buyer, seller, amount, documentPath })
+    });
+    const data = await res.json();
+    document.getElementById('createResult').innerText = 'Created ID: ' + (data.id || JSON.stringify(data));
+    loadList();
+  };
+  document.getElementById('refreshBtn').onclick = loadList;
+
+  async function loadList(){
+    const res = await fetch(API + '/transactions');
+    const rows = await res.json();
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+    rows.forEach(tx => {
+      const el = document.createElement('div');
+      el.className='card';
+      el.innerHTML = '<p><strong>ID:</strong> '+tx.id+'</p>'
+                   + '<p><strong>Buyer:</strong> '+(tx.buyer||'')+'</p>'
+                   + '<p><strong>Seller:</strong> '+(tx.seller||'')+'</p>'
+                   + '<p><strong>Amount:</strong> '+(tx.amount||'')+'</p>'
+                   + '<p><strong>Status:</strong> '+(tx.status||'')+'</p>'
+                   + '<div><input placeholder="proof (url or note)" id="proof-'+tx.id+'" />'
+                   + '<button onclick="uploadProof('+tx.id+')">Upload Proof</button></div>'
+                   + '<div><button onclick="confirmTx('+tx.id+')">Confirm (Admin)</button></div>';
+      list.appendChild(el);
+    });
+  }
+
+  async function uploadProof(id){
+    const val = document.getElementById('proof-'+id).value;
+    await fetch(API + '/transactions/'+id+'/proof', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ proofOfPayment: val })
+    });
+    loadList();
+  }
+  async function confirmTx(id){
+    await fetch(API + '/transactions/'+id+'/confirm', { method:'POST' });
+    loadList();
+  }
+
+  loadList();
+  </script>
+</body>
+</html>
